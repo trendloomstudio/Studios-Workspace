@@ -24,7 +24,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
-export function CompaniesView({ initialCompanies }: { initialCompanies: Company[] }) {
+export function CompaniesView({ initialCompanies, baseCurrency = "USD" }: { initialCompanies: Company[]; baseCurrency?: string }) {
   const [companies, setCompanies] = useState<Company[]>(initialCompanies);
   const [searchTerm, setSearchTerm] = useState("");
   const [tierFilter, setTierFilter] = useState<string>("all");
@@ -190,7 +190,7 @@ export function CompaniesView({ initialCompanies }: { initialCompanies: Company[
                     </TableCell>
                     <TableCell>{getTierBadge(company.tier)}</TableCell>
                     <TableCell className="font-bold text-slate-900">
-                      {formatCurrency(company.annual_revenue)}
+                      {formatCurrency(company.annual_revenue, baseCurrency)}
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-1 text-xs text-slate-600">

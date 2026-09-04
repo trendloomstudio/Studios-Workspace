@@ -8,9 +8,6 @@ import {
   Search,
   Bell,
   Plus,
-  Database,
-  CheckCircle2,
-  AlertCircle,
   LogOut,
   User,
   Sparkles,
@@ -19,11 +16,14 @@ import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/client";
 
 interface HeaderProps {
-  isConfigured?: boolean;
   onOpenMobileMenu?: () => void;
+  userName?: string;
 }
 
-export function Header({ isConfigured = true, onOpenMobileMenu }: HeaderProps) {
+export function Header({
+  onOpenMobileMenu,
+  userName = "Workspace Owner",
+}: HeaderProps) {
   const router = useRouter();
   const [showQuickMenu, setShowQuickMenu] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
@@ -69,17 +69,6 @@ export function Header({ isConfigured = true, onOpenMobileMenu }: HeaderProps) {
 
       {/* Right Controls */}
       <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
-        {/* Database Connection Pill */}
-        <Link
-          href="/settings"
-          className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-medium border transition-colors bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
-          title="Supabase PostgreSQL Connected & Active"
-        >
-          <Database className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
-          <span className="hidden sm:inline">Supabase Live</span>
-          <CheckCircle2 className="h-3 w-3 text-emerald-600 shrink-0" />
-        </Link>
-
         {/* Quick Add Dropdown */}
         <div className="relative">
           <Button
@@ -155,7 +144,12 @@ export function Header({ isConfigured = true, onOpenMobileMenu }: HeaderProps) {
             aria-label="User menu"
           >
             <div className="h-7 w-7 sm:h-8 sm:w-8 rounded-full bg-slate-900 text-white flex items-center justify-center text-xs font-semibold">
-              TL
+              {userName
+                .split(" ")
+                .map((n) => n[0])
+                .join("")
+                .slice(0, 2)
+                .toUpperCase()}
             </div>
           </button>
 
@@ -167,7 +161,7 @@ export function Header({ isConfigured = true, onOpenMobileMenu }: HeaderProps) {
               />
               <div className="absolute right-0 mt-2 w-52 rounded-xl border border-slate-200 bg-white p-2 shadow-xl z-40 text-xs">
                 <div className="px-2 py-1.5 border-b border-slate-100">
-                  <p className="font-semibold text-slate-900">TrendLoom Account</p>
+                  <p className="font-semibold text-slate-900">{userName}</p>
                   <p className="text-[11px] text-slate-500">Authenticated User</p>
                 </div>
                 <div className="py-1">

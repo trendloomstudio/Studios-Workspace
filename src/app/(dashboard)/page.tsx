@@ -1,4 +1,4 @@
-import { getDashboardMetrics, getTasks } from "@/lib/data-service";
+import { getDashboardMetrics, getTasks, getCurrentWorkspace } from "@/lib/data-service";
 import { formatCurrency, formatDate, formatRelativeTime } from "@/lib/utils";
 import {
   TrendingUp,
@@ -18,6 +18,9 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Rocket, UserPlus, Building2, Kanban as KanbanIcon, CheckSquare } from "lucide-react";
+
+export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "Executive Dashboard | Studios Workspace",
@@ -27,7 +30,16 @@ export const metadata = {
 export default async function DashboardPage() {
   const metrics = await getDashboardMetrics();
   const tasks = await getTasks();
+  const workspace = await getCurrentWorkspace();
+  const baseCurrency = workspace?.base_currency || "USD";
+  const baseTimezone = workspace?.timezone || "UTC";
   const urgentTasks = tasks.filter((t) => t.status !== "completed").slice(0, 4);
+
+  const isCompletelyEmpty =
+    metrics.total_revenue === 0 &&
+    metrics.active_deals_count === 0 &&
+    metrics.active_leads_count === 0 &&
+    metrics.pending_tasks_count === 0;
 
   return (
     <div className="space-y-4 sm:space-y-6">
@@ -54,6 +66,58 @@ export default async function DashboardPage() {
         </div>
       </div>
 
+      {/* Fresh Workspace Onboarding */}
+      {isCompletelyEmpty && (
+        <Card className="shadow-2xs border border-blue-200 bg-gradient-to-br from-blue-50 via-white to-indigo-50">
+          <CardContent className="p-5 sm:p-6 space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="h-10 w-10 rounded-xl bg-blue-600 flex items-center justify-center text-white shadow-md shadow-blue-500/30 shrink-0">
+                <Rocket className="h-5 w-5" />
+              </div>
+              <div className="space-y-1">
+                <h2 className="text-sm sm:text-base font-bold text-slate-900">
+                  Your Workspace is ready — let&apos;s start fresh
+                </h2>
+                <p className="text-xs text-slate-600">
+                  Everything starts empty. Add your first records to begin tracking your
+                  pipeline. There&apos;s no sample data here — you&apos;re in control.
+                </p>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <Link href="/leads">
+                <div className="flex flex-col items-center gap-1.5 rounded-lg border border-slate-200 bg-white p-3 text-center hover:border-blue-300 hover:shadow-sm transition">
+                  <UserPlus className="h-5 w-5 text-blue-600" />
+                  <span className="text-xs font-semibold text-slate-800">Add a Lead</span>
+                  <span className="text-[10px] text-slate-500">Capture prospects</span>
+                </div>
+              </Link>
+              <Link href="/companies">
+                <div className="flex flex-col items-center gap-1.5 rounded-lg border border-slate-200 bg-white p-3 text-center hover:border-blue-300 hover:shadow-sm transition">
+                  <Building2 className="h-5 w-5 text-indigo-600" />
+                  <span className="text-xs font-semibold text-slate-800">Add a Company</span>
+                  <span className="text-[10px] text-slate-500">Create accounts</span>
+                </div>
+              </Link>
+              <Link href="/deals">
+                <div className="flex flex-col items-center gap-1.5 rounded-lg border border-slate-200 bg-white p-3 text-center hover:border-blue-300 hover:shadow-sm transition">
+                  <KanbanIcon className="h-5 w-5 text-purple-600" />
+                  <span className="text-xs font-semibold text-slate-800">Add a Deal</span>
+                  <span className="text-[10px] text-slate-500">Track pipeline</span>
+                </div>
+              </Link>
+              <Link href="/tasks">
+                <div className="flex flex-col items-center gap-1.5 rounded-lg border border-slate-200 bg-white p-3 text-center hover:border-blue-300 hover:shadow-sm transition">
+                  <CheckSquare className="h-5 w-5 text-amber-600" />
+                  <span className="text-xs font-semibold text-slate-800">Add a Task</span>
+                  <span className="text-[10px] text-slate-500">Plan action</span>
+                </div>
+              </Link>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       {/* KPI Cards Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {/* Card 1: Closed Revenue */}
@@ -68,7 +132,7 @@ export default async function DashboardPage() {
           </CardHeader>
           <CardContent className="p-3.5 sm:p-4 pt-0">
             <div className="text-xl sm:text-2xl font-bold text-slate-900">
-              {formatCurrency(metrics.total_revenue)}
+              {formatCurrency(metrics.total_revenue, baseCurrency)}
             </div>
             <div className="flex items-center gap-1 mt-1 text-xs text-emerald-600 font-medium">
               <TrendingUp className="h-3 w-3" />
@@ -89,7 +153,7 @@ export default async function DashboardPage() {
           </CardHeader>
           <CardContent className="p-3.5 sm:p-4 pt-0">
             <div className="text-xl sm:text-2xl font-bold text-slate-900">
-              {formatCurrency(metrics.pipeline_value)}
+              {formatCurrency(metrics.pipeline_value, baseCurrency)}
             </div>
             <div className="flex items-center gap-1 mt-1 text-xs text-blue-600 font-medium">
               <span>{metrics.active_deals_count} active opportunities</span>
@@ -188,7 +252,7 @@ export default async function DashboardPage() {
                   <span className="font-semibold text-slate-800">{item.stage}</span>
                   <div className="flex items-center gap-2">
                     <span className="text-slate-500">{item.count} deals</span>
-                    <span className="font-bold text-slate-900">{formatCurrency(item.val)}</span>
+                    <span className="font-bold text-slate-900">{formatCurrency(item.val, baseCurrency)}</span>
                   </div>
                 </div>
                 <div className="h-2 sm:h-2.5 w-full bg-slate-100 rounded-full overflow-hidden">
@@ -248,7 +312,7 @@ export default async function DashboardPage() {
                   )}
                   <div className="flex items-center gap-1.5 text-[10px] sm:text-[11px] text-slate-400 pt-0.5">
                     <Clock className="h-3 w-3 shrink-0" />
-                    <span>Due {formatDate(task.due_date)}</span>
+                    <span>Due {formatDate(task.due_date, baseTimezone)}</span>
                   </div>
                 </div>
               ))
@@ -257,9 +321,9 @@ export default async function DashboardPage() {
         </Card>
       </div>
 
-      {/* Recent Activity Timeline & Launchpad */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
-        {/* Recent Activities */}
+      {/* Recent Activity Timeline */}
+      <div className="grid grid-cols-1 gap-4 sm:gap-6">
+        {/* Recent Sales Activity */}
         <Card className="shadow-2xs border border-slate-200">
           <CardHeader className="p-4 sm:p-5 border-b border-slate-100">
             <CardTitle className="text-sm font-semibold">Recent Sales Activity</CardTitle>
@@ -314,58 +378,6 @@ export default async function DashboardPage() {
                 })}
               </div>
             )}
-          </CardContent>
-        </Card>
-
-        {/* Quick Launchpad & Tech Stack Overview */}
-        <Card className="shadow-2xs border border-slate-200">
-          <CardHeader className="p-4 sm:p-5 border-b border-slate-100">
-            <CardTitle className="text-sm font-semibold">Studios Workspace</CardTitle>
-            <CardDescription className="text-xs">Enterprise deployment & stack configuration</CardDescription>
-          </CardHeader>
-          <CardContent className="p-4 sm:p-5 space-y-3 sm:space-y-4 text-xs">
-            <div className="p-3.5 rounded-lg border border-blue-100 bg-blue-50/50 space-y-1">
-              <div className="flex items-center justify-between">
-                <span className="font-semibold text-blue-950">Next.js App Router</span>
-                <Badge variant="default" className="text-[10px]">Active</Badge>
-              </div>
-              <p className="text-slate-600 text-[11px]">
-                Server Components with React 19, streaming layouts, and Turbopack.
-              </p>
-            </div>
-
-            <div className="p-3.5 rounded-lg border border-indigo-100 bg-indigo-50/50 space-y-1">
-              <div className="flex items-center justify-between">
-                <span className="font-semibold text-indigo-950">Supabase PostgreSQL & Auth</span>
-                <Badge variant="indigo" className="text-[10px]">Connected</Badge>
-              </div>
-              <p className="text-slate-600 text-[11px]">
-                Live connected to remote Supabase instance with Row Level Security.
-              </p>
-            </div>
-
-            <div className="p-3.5 rounded-lg border border-slate-200 bg-white space-y-1">
-              <div className="flex items-center justify-between">
-                <span className="font-semibold text-slate-900">Tailwind CSS & Roboto Font</span>
-                <Badge variant="secondary" className="text-[10px]">Styled</Badge>
-              </div>
-              <p className="text-slate-600 text-[11px]">
-                Clean responsive design system optimized for mobile and desktop.
-              </p>
-            </div>
-
-            <div className="pt-1 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
-              <Link href="/leads" className="w-full sm:w-auto">
-                <Button size="sm" variant="outline" className="text-xs w-full sm:w-auto h-8">
-                  Manage Leads
-                </Button>
-              </Link>
-              <Link href="/settings" className="w-full sm:w-auto">
-                <Button size="sm" className="text-xs w-full sm:w-auto h-8">
-                  Configure Settings
-                </Button>
-              </Link>
-            </div>
           </CardContent>
         </Card>
       </div>

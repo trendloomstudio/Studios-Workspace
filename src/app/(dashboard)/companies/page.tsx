@@ -1,4 +1,4 @@
-import { getCompanies } from "@/lib/data-service";
+import { getCompanies, getCurrentWorkspace } from "@/lib/data-service";
 import { CompaniesView } from "./companies-view";
 
 export const metadata = {
@@ -8,5 +8,6 @@ export const metadata = {
 
 export default async function CompaniesPage() {
   const companies = await getCompanies();
-  return <CompaniesView initialCompanies={companies} />;
+  const workspace = await getCurrentWorkspace();
+  return <CompaniesView initialCompanies={companies} baseCurrency={workspace?.base_currency || "USD"} />;
 }

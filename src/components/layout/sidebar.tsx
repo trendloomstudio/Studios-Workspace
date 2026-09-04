@@ -18,20 +18,27 @@ import { cn } from "@/lib/utils";
 
 const navigation = [
   { name: "Dashboard", href: "/", icon: LayoutDashboard },
-  { name: "Leads", href: "/leads", icon: UserCheck, badge: "5" },
-  { name: "Deal Pipeline", href: "/deals", icon: Kanban, badge: "$472k" },
+  { name: "Leads", href: "/leads", icon: UserCheck },
+  { name: "Deal Pipeline", href: "/deals", icon: Kanban },
   { name: "Contacts", href: "/contacts", icon: Users },
   { name: "Companies", href: "/companies", icon: Building2 },
-  { name: "Tasks", href: "/tasks", icon: CheckSquare, badge: "4" },
+  { name: "Tasks", href: "/tasks", icon: CheckSquare },
   { name: "Settings", href: "/settings", icon: Settings },
 ];
 
 interface SidebarProps {
   onClose?: () => void;
   isMobile?: boolean;
+  workspaceName?: string;
+  userName?: string;
 }
 
-export function Sidebar({ onClose, isMobile = false }: SidebarProps) {
+export function Sidebar({
+  onClose,
+  isMobile = false,
+  workspaceName = "My Workspace",
+  userName = "Workspace Owner",
+}: SidebarProps) {
   const pathname = usePathname();
 
   return (
@@ -53,7 +60,7 @@ export function Sidebar({ onClose, isMobile = false }: SidebarProps) {
             <div className="text-white font-bold tracking-tight text-sm flex items-center gap-1.5 truncate">
               TrendLoom <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-400 font-semibold uppercase">CRM</span>
             </div>
-            <p className="text-[10px] text-slate-400 truncate">Studios CRM Workspace</p>
+            <p className="text-[10px] text-slate-400 truncate">{workspaceName}</p>
           </div>
         </div>
 
@@ -100,18 +107,6 @@ export function Sidebar({ onClose, isMobile = false }: SidebarProps) {
                 />
                 <span>{item.name}</span>
               </div>
-              {item.badge && (
-                <span
-                  className={cn(
-                    "text-[11px] px-1.5 py-0.5 rounded-md font-semibold",
-                    isActive
-                      ? "bg-blue-700 text-blue-100"
-                      : "bg-slate-800 text-slate-300 group-hover:bg-slate-700"
-                  )}
-                >
-                  {item.badge}
-                </span>
-              )}
             </Link>
           );
         })}
@@ -125,11 +120,16 @@ export function Sidebar({ onClose, isMobile = false }: SidebarProps) {
           className="flex items-center gap-3 p-2 rounded-lg bg-slate-800/50 hover:bg-slate-800 transition cursor-pointer"
         >
           <div className="h-8 w-8 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-500 text-white font-medium flex items-center justify-center text-xs ring-2 ring-slate-700">
-            AM
+            {userName
+              .split(" ")
+              .map((n) => n[0])
+              .join("")
+              .slice(0, 2)
+              .toUpperCase()}
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-xs font-medium text-slate-200 truncate">Alex Morgan</p>
-            <p className="text-[10px] text-slate-400 truncate">Sales Director</p>
+            <p className="text-xs font-medium text-slate-200 truncate">{userName}</p>
+            <p className="text-[10px] text-slate-400 truncate">Workspace Owner</p>
           </div>
           <ChevronRight className="h-4 w-4 text-slate-500 shrink-0" />
         </Link>

@@ -25,7 +25,7 @@ const STAGES: { id: DealStage; label: string; color: string; badgeColor: string 
   { id: "lost", label: "Closed Lost", color: "border-t-slate-400", badgeColor: "bg-slate-100 text-slate-800" },
 ];
 
-export function DealsView({ initialDeals }: { initialDeals: Deal[] }) {
+export function DealsView({ initialDeals, baseCurrency = "USD" }: { initialDeals: Deal[]; baseCurrency?: string }) {
   const [deals, setDeals] = useState<Deal[]>(initialDeals);
   const [activeMobileStage, setActiveMobileStage] = useState<DealStage | "all">("all");
   const [showModal, setShowModal] = useState(false);
@@ -124,7 +124,7 @@ export function DealsView({ initialDeals }: { initialDeals: Deal[] }) {
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
             Active opportunities: <span className="font-semibold text-slate-700">{deals.length} deals</span> totaling{" "}
-            <span className="font-bold text-blue-600">{formatCurrency(totalPipeline)}</span>
+            <span className="font-bold text-blue-600">{formatCurrency(totalPipeline, baseCurrency)}</span>
           </p>
         </div>
         <Button onClick={() => setShowModal(true)} className="gap-2 shadow-xs w-full sm:w-auto h-9">
@@ -190,7 +190,7 @@ export function DealsView({ initialDeals }: { initialDeals: Deal[] }) {
                     {stage.label}
                   </h3>
                   <p className="text-xs font-semibold text-slate-900 mt-0.5">
-                    {formatCurrency(stageTotal)}
+                    {formatCurrency(stageTotal, baseCurrency)}
                   </p>
                 </div>
                 <span className="h-5 min-w-[20px] px-1.5 rounded-full bg-slate-200/80 text-slate-700 font-bold text-[11px] flex items-center justify-center">
@@ -223,7 +223,7 @@ export function DealsView({ initialDeals }: { initialDeals: Deal[] }) {
 
                     <div className="flex items-center justify-between pt-2 border-t border-slate-100">
                       <span className="text-sm font-extrabold text-slate-900">
-                        {formatCurrency(deal.amount)}
+                        {formatCurrency(deal.amount, baseCurrency)}
                       </span>
                       <Badge
                         variant={

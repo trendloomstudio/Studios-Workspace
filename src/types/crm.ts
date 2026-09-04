@@ -1,5 +1,12 @@
 export type LeadStatus = 'new' | 'contacted' | 'qualified' | 'lost';
-export type LeadSource = 'website' | 'referral' | 'linkedin' | 'cold_outreach' | 'conference' | 'other';
+export type LeadSource =
+  | 'website'
+  | 'referral'
+  | 'social_media'
+  | 'freelancer'
+  | 'existing_customer'
+  | 'partner'
+  | 'other';
 
 export interface Lead {
   id: string;
@@ -17,6 +24,21 @@ export interface Lead {
   estimated_value: number;
   notes?: string;
   assigned_to?: string;
+  company_id?: string;
+  company_name?: string;
+  prospect_contact_id?: string;
+  prospect_contact_name?: string;
+  provider_contact_id?: string;
+  provider_contact_name?: string;
+  owner_id?: string;
+  owner_name?: string;
+}
+
+export interface WorkspaceMember {
+  id: string;
+  full_name: string;
+  email: string;
+  role?: string;
 }
 
 export type CompanyTier = 'Enterprise' | 'Mid-Market' | 'SMB' | 'Startup';
@@ -86,6 +108,7 @@ export interface Task {
   related_to_id?: string;
   related_to_title?: string;
   assigned_to?: string;
+  assignee_name?: string;
 }
 
 export type ActivityType = 'call' | 'email' | 'meeting' | 'note' | 'deal_stage_changed' | 'lead_converted';
@@ -99,6 +122,18 @@ export interface Activity {
   user_name: string;
   entity_type?: 'lead' | 'deal' | 'company' | 'contact';
   entity_id?: string;
+}
+
+export interface Workspace {
+  id: string;
+  name: string;
+  industry?: string;
+  country?: string;
+  base_currency: string;
+  fiscal_year_start: string;
+  timezone: string;
+  created_at: string;
+  updated_at?: string;
 }
 
 export interface DashboardMetrics {

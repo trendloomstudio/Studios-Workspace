@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Task, TaskPriority, TaskStatus } from "@/types/crm";
+import { Task, TaskPriority, TaskStatus, Lead, WorkspaceMember } from "@/types/crm";
 import { formatDate } from "@/lib/utils";
 import {
   Plus,
@@ -11,16 +11,29 @@ import {
   AlertTriangle,
   Briefcase,
   X,
+  User,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 
-export function TasksView({ initialTasks }: { initialTasks: Task[] }) {
+export function TasksView({
+  initialTasks,
+  leads = [],
+  members = [],
+  baseTimezone = "UTC",
+}: {
+  initialTasks: Task[];
+  leads?: Lead[];
+  members?: WorkspaceMember[];
+  baseTimezone?: string;
+}) {
   const [tasks, setTasks] = useState<Task[]>(initialTasks);
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [showModal, setShowModal] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   // Lazy initialize state to keep render pure
   const [formData, setFormData] = useState(() => ({
@@ -28,7 +41,8 @@ export function TasksView({ initialTasks }: { initialTasks: Task[] }) {
     description: "",
     due_date: new Date(Date.now() + 7 * 86400000).toISOString().split("T")[0],
     priority: "medium" as TaskPriority,
-    related_to_title: "",
+    related_to_id: "",
+    assigned_to: "",
   }));
 
   const toggleTaskStatus = (taskId: string) => {
@@ -37,32 +51,67 @@ export function TasksView({ initialTasks }: { initialTasks: Task[] }) {
         if (t.id !== taskId) return t;
         const nextStatus: TaskStatus =
           t.status === "completed" ? "pending" : "completed";
+        fetch("/api/tasks", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: taskId, status: nextStatus }),
+        }).catch(() => {});
         return { ...t, status: nextStatus };
       })
     );
   };
 
-  const handleCreateTask = (e: React.FormEvent) => {
+  const handleCreateTask = async (e: React.FormEvent) => {
     e.preventDefault();
-    const newTask: Task = {
-      id: `task-${Date.now()}`,
-      created_at: new Date().toISOString(),
-      title: formData.title,
-      description: formData.description || undefined,
-      due_date: formData.due_date,
-      priority: formData.priority,
-      status: "pending",
-      related_to_title: formData.related_to_title || undefined,
-    };
-    setTasks([newTask, ...tasks]);
-    setShowModal(false);
-    setFormData({
-      title: "",
-      description: "",
-      due_date: new Date(Date.now() + 7 * 86400000).toISOString().split("T")[0],
-      priority: "medium",
-      related_to_title: "",
-    });
+    setSaving(true);
+    setError(null);
+    try {
+      const linkedLead = leads.find((l) => l.id === formData.related_to_id);
+      const payload = {
+        title: formData.title,
+        description: formData.description || null,
+        due_date: formData.due_date ? new Date(`${formData.due_date}T00:00:00`).toISOString() : null,
+        priority: formData.priority,
+        status: "pending",
+        related_to_type: formData.related_to_id ? "lead" : null,
+        related_to_id: formData.related_to_id || null,
+        related_to_title: linkedLead ? `${linkedLead.first_name} ${linkedLead.last_name}` : null,
+        assigned_to: formData.assigned_to || null,
+      };
+      const res = await fetch("/api/tasks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => null);
+        throw new Error(errJson?.error || "Failed to create task");
+      }
+      const resJson = await res.json();
+      const created = resJson.task as Task;
+      const assignee = members.find((m) => m.id === created.assigned_to);
+      setTasks((prev) => [
+        {
+          ...created,
+          related_to_title: linkedLead ? `${linkedLead.first_name} ${linkedLead.last_name}` : undefined,
+          assignee_name: assignee?.full_name,
+        },
+        ...prev,
+      ]);
+      setShowModal(false);
+      setFormData({
+        title: "",
+        description: "",
+        due_date: new Date(Date.now() + 7 * 86400000).toISOString().split("T")[0],
+        priority: "medium",
+        related_to_id: "",
+        assigned_to: "",
+      });
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to create task");
+    } finally {
+      setSaving(false);
+    }
   };
 
   const filteredTasks = tasks.filter((t) => {
@@ -177,12 +226,18 @@ export function TasksView({ initialTasks }: { initialTasks: Task[] }) {
                   <div className="flex flex-wrap items-center gap-3 sm:gap-4 text-xs text-slate-400 pt-1">
                     <div className="flex items-center gap-1">
                       <Clock className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                      <span>Due {formatDate(task.due_date)}</span>
+                      <span>Due {formatDate(task.due_date, baseTimezone)}</span>
                     </div>
                     {task.related_to_title && (
                       <div className="flex items-center gap-1 text-slate-600">
                         <Briefcase className="h-3.5 w-3.5 text-slate-400 shrink-0" />
                         <span className="truncate max-w-[150px]">{task.related_to_title}</span>
+                      </div>
+                    )}
+                    {task.assignee_name && (
+                      <div className="flex items-center gap-1 text-slate-600">
+                        <User className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                        <span className="whitespace-nowrap">{task.assignee_name}</span>
                       </div>
                     )}
                   </div>
@@ -217,6 +272,11 @@ export function TasksView({ initialTasks }: { initialTasks: Task[] }) {
               </button>
             </div>
             <form onSubmit={handleCreateTask} className="p-5 sm:p-6 space-y-4">
+              {error && (
+                <div className="text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+                  {error}
+                </div>
+              )}
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-slate-700">Task Title *</label>
                 <Input
@@ -264,19 +324,47 @@ export function TasksView({ initialTasks }: { initialTasks: Task[] }) {
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-700">Related Deal or Account</label>
-                <Input
-                  value={formData.related_to_title}
-                  onChange={(e) => setFormData({ ...formData, related_to_title: e.target.value })}
-                  placeholder="e.g. Apex Global Cloud"
-                />
+                <label className="text-xs font-semibold text-slate-700">Linked Lead</label>
+                <select
+                  value={formData.related_to_id}
+                  onChange={(e) => setFormData({ ...formData, related_to_id: e.target.value })}
+                  className="w-full h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs focus:outline-none focus:border-blue-500"
+                >
+                  <option value="">No linked lead</option>
+                  {leads.map((ld) => (
+                    <option key={ld.id} value={ld.id}>
+                      {ld.first_name} {ld.last_name}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-[11px] text-slate-400">
+                  Optionally link this task to a lead.
+                </p>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-slate-700">Assignee</label>
+                <select
+                  value={formData.assigned_to}
+                  onChange={(e) => setFormData({ ...formData, assigned_to: e.target.value })}
+                  className="w-full h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs focus:outline-none focus:border-blue-500"
+                >
+                  <option value="">Unassigned</option>
+                  {members.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.full_name}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
                 <Button type="button" variant="outline" onClick={() => setShowModal(false)}>
                   Cancel
                 </Button>
-                <Button type="submit">Save Task</Button>
+                <Button type="submit" disabled={saving}>
+                  {saving ? "Saving..." : "Save Task"}
+                </Button>
               </div>
             </form>
           </div>

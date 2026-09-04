@@ -1,4 +1,4 @@
-import { getTasks } from "@/lib/data-service";
+import { getTasks, getCurrentWorkspace, getLeads, getWorkspaceMembers } from "@/lib/data-service";
 import { TasksView } from "./tasks-view";
 
 export const metadata = {
@@ -7,6 +7,18 @@ export const metadata = {
 };
 
 export default async function TasksPage() {
-  const tasks = await getTasks();
-  return <TasksView initialTasks={tasks} />;
+  const [tasks, workspace, leads, members] = await Promise.all([
+    getTasks(),
+    getCurrentWorkspace(),
+    getLeads(),
+    getWorkspaceMembers(),
+  ]);
+  return (
+    <TasksView
+      initialTasks={tasks}
+      leads={leads}
+      members={members}
+      baseTimezone={workspace?.timezone || "UTC"}
+    />
+  );
 }

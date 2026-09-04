@@ -1,12 +1,18 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { getWorkspaceIdFromClient } from "@/lib/data-service";
 
 export async function GET() {
   try {
     const supabase = await createClient();
+    const workspaceId = await getWorkspaceIdFromClient(supabase);
+    if (!workspaceId) {
+      return NextResponse.json({ companies: [], source: "supabase" });
+    }
     const { data, error } = await supabase
       .from("companies")
       .select("*, contacts(count), deals(count)")
+      .eq("workspace_id", workspaceId)
       .order("created_at", { ascending: false });
 
     if (error) {
@@ -24,9 +30,13 @@ export async function POST(request: Request) {
   try {
     const body = await request.json();
     const supabase = await createClient();
+    const workspaceId = await getWorkspaceIdFromClient(supabase);
+    if (!workspaceId) {
+      return NextResponse.json({ error: "Workspace not found" }, { status: 400 });
+    }
     const { data, error } = await supabase
       .from("companies")
-      .insert([body])
+      .insert([{ ...body, workspace_id: workspaceId }])
       .select()
       .single();
 

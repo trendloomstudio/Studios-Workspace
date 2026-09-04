@@ -1,4 +1,4 @@
-import { getLeads } from "@/lib/data-service";
+import { getLeads, getCurrentWorkspace, getContacts, getCompanies, getWorkspaceMembers } from "@/lib/data-service";
 import { LeadsView } from "./leads-view";
 
 export const metadata = {
@@ -7,6 +7,21 @@ export const metadata = {
 };
 
 export default async function LeadsPage() {
-  const leads = await getLeads();
-  return <LeadsView initialLeads={leads} />;
+  const [leads, workspace, contacts, companies, members] = await Promise.all([
+    getLeads(),
+    getCurrentWorkspace(),
+    getContacts(),
+    getCompanies(),
+    getWorkspaceMembers(),
+  ]);
+  return (
+    <LeadsView
+      initialLeads={leads}
+      contacts={contacts}
+      companies={companies}
+      members={members}
+      baseCurrency={workspace?.base_currency || "USD"}
+      baseTimezone={workspace?.timezone || "UTC"}
+    />
+  );
 }

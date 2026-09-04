@@ -1,7 +1,65 @@
 import { createClient as createServerClient } from "@/lib/supabase/server";
-import { Lead, Deal, Contact, Company, Task, Activity, DashboardMetrics } from "@/types/crm";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { Lead, Deal, Contact, Company, Task, Activity, DashboardMetrics, Workspace, WorkspaceMember } from "@/types/crm";
 import { isSupabaseConfigured } from "./supabase/config";
 export { isSupabaseConfigured };
+
+export type { Workspace };
+
+export async function getWorkspaceIdFromClient(supabase: SupabaseClient): Promise<string | null> {
+  try {
+    const { data } = await supabase
+      .from("profiles")
+      .select("workspace_id")
+      .maybeSingle();
+    return data?.workspace_id || null;
+  } catch {
+    return null;
+  }
+}
+
+export async function getCurrentUser(): Promise<{ id: string; full_name: string; email: string } | null> {
+  if (!isSupabaseConfigured()) return null;
+  try {
+    const supabase = await createServerClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return null;
+    return {
+      id: user.id,
+      full_name: (user.user_metadata?.full_name as string) || user.email || "",
+      email: user.email || "",
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function getCurrentWorkspace(): Promise<Workspace | null> {
+  if (!isSupabaseConfigured()) return null;
+  try {
+    const supabase = await createServerClient();
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("workspace_id")
+      .maybeSingle();
+
+    if (!profile?.workspace_id) return null;
+
+    const { data } = await supabase
+      .from("workspaces")
+      .select("*")
+      .eq("id", profile.workspace_id)
+      .maybeSingle();
+
+    return (data as Workspace) || null;
+  } catch {
+    return null;
+  }
+}
+
+export async function hasWorkspace(): Promise<boolean> {
+  return Boolean(await getCurrentWorkspace());
+}
 
 export async function getDashboardMetrics(): Promise<DashboardMetrics> {
   const emptyMetrics: DashboardMetrics = {
@@ -34,12 +92,14 @@ export async function getDashboardMetrics(): Promise<DashboardMetrics> {
 
   try {
     const supabase = await createServerClient();
+    const workspaceId = await getWorkspaceIdFromClient(supabase);
+    if (!workspaceId) return emptyMetrics;
     const [{ count: leadCount }, { count: dealCount }, { data: deals }, { count: taskCount }] =
       await Promise.all([
-        supabase.from("leads").select("*", { count: "exact", head: true }),
-        supabase.from("deals").select("*", { count: "exact", head: true }),
-        supabase.from("deals").select("stage, amount"),
-        supabase.from("tasks").select("*", { count: "exact", head: true }).eq("status", "pending"),
+        supabase.from("leads").select("*", { count: "exact", head: true }).eq("workspace_id", workspaceId),
+        supabase.from("deals").select("*", { count: "exact", head: true }).eq("workspace_id", workspaceId),
+        supabase.from("deals").select("stage, amount").eq("workspace_id", workspaceId),
+        supabase.from("tasks").select("*", { count: "exact", head: true }).eq("status", "pending").eq("workspace_id", workspaceId),
       ]);
 
     const dealsByStage = {
@@ -69,6 +129,7 @@ export async function getDashboardMetrics(): Promise<DashboardMetrics> {
     const { data: activities } = await supabase
       .from("activities")
       .select("*")
+      .eq("workspace_id", workspaceId)
       .order("created_at", { ascending: false })
       .limit(5);
 
@@ -96,15 +157,63 @@ export async function getLeads(): Promise<Lead[]> {
 
   try {
     const supabase = await createServerClient();
+    const workspaceId = await getWorkspaceIdFromClient(supabase);
+    if (!workspaceId) return [];
     const { data, error } = await supabase
       .from("leads")
-      .select("*")
+      .select(`
+        *,
+        companies(name),
+        prospect_contact:prospect_contact_id(first_name, last_name),
+        provider_contact:provider_contact_id(first_name, last_name),
+        owner:owner_id(full_name)
+      `)
+      .eq("workspace_id", workspaceId)
       .order("created_at", { ascending: false });
 
     if (error || !data) {
       return [];
     }
-    return data as Lead[];
+    return (data as Array<Lead & {
+      companies?: { name: string };
+      prospect_contact?: { first_name: string; last_name: string };
+      provider_contact?: { first_name: string; last_name: string };
+      owner?: { full_name: string };
+    }>).map((l) => ({
+      ...l,
+      company_name: l.companies?.name || l.company || "Unassigned",
+      prospect_contact_name: l.prospect_contact
+        ? `${l.prospect_contact.first_name} ${l.prospect_contact.last_name}`
+        : undefined,
+      provider_contact_name: l.provider_contact
+        ? `${l.provider_contact.first_name} ${l.provider_contact.last_name}`
+        : undefined,
+      owner_name: l.owner?.full_name,
+    })) as Lead[];
+  } catch {
+    return [];
+  }
+}
+
+export async function getWorkspaceMembers(): Promise<WorkspaceMember[]> {
+  if (!isSupabaseConfigured()) {
+    return [];
+  }
+
+  try {
+    const supabase = await createServerClient();
+    const workspaceId = await getWorkspaceIdFromClient(supabase);
+    if (!workspaceId) return [];
+    const { data, error } = await supabase
+      .from("profiles")
+      .select("id, full_name, email, role")
+      .eq("workspace_id", workspaceId)
+      .order("full_name", { ascending: true });
+
+    if (error || !data) {
+      return [];
+    }
+    return data as WorkspaceMember[];
   } catch {
     return [];
   }
@@ -117,9 +226,12 @@ export async function getDeals(): Promise<Deal[]> {
 
   try {
     const supabase = await createServerClient();
+    const workspaceId = await getWorkspaceIdFromClient(supabase);
+    if (!workspaceId) return [];
     const { data, error } = await supabase
       .from("deals")
       .select("*, companies(name), contacts(first_name, last_name)")
+      .eq("workspace_id", workspaceId)
       .order("created_at", { ascending: false });
 
     if (error || !data) {
@@ -143,9 +255,12 @@ export async function getContacts(): Promise<Contact[]> {
 
   try {
     const supabase = await createServerClient();
+    const workspaceId = await getWorkspaceIdFromClient(supabase);
+    if (!workspaceId) return [];
     const { data, error } = await supabase
       .from("contacts")
       .select("*, companies(name)")
+      .eq("workspace_id", workspaceId)
       .order("created_at", { ascending: false });
 
     if (error || !data) {
@@ -168,9 +283,12 @@ export async function getCompanies(): Promise<Company[]> {
 
   try {
     const supabase = await createServerClient();
+    const workspaceId = await getWorkspaceIdFromClient(supabase);
+    if (!workspaceId) return [];
     const { data, error } = await supabase
       .from("companies")
       .select("*, contacts(count), deals(count)")
+      .eq("workspace_id", workspaceId)
       .order("created_at", { ascending: false });
 
     if (error || !data) {
@@ -194,15 +312,46 @@ export async function getTasks(): Promise<Task[]> {
 
   try {
     const supabase = await createServerClient();
+    const workspaceId = await getWorkspaceIdFromClient(supabase);
+    if (!workspaceId) return [];
     const { data, error } = await supabase
       .from("tasks")
-      .select("*")
+      .select("*, assignee:assigned_to(full_name)")
+      .eq("workspace_id", workspaceId)
       .order("due_date", { ascending: true });
 
     if (error || !data) {
       return [];
     }
-    return data as Task[];
+
+    const tasks = data as Array<Task & { assignee?: { full_name: string } }>;
+
+    let leadMap = new Map<string, string>();
+    try {
+      const dueTypeIds = [
+        ...new Set(tasks.filter((t) => t.related_to_type === "lead" && t.related_to_id).map((t) => t.related_to_id)),
+      ];
+      if (dueTypeIds.length > 0) {
+        const { data: leads } = await supabase
+          .from("leads")
+          .select("id, first_name, last_name")
+          .in("id", dueTypeIds);
+        leadMap = new Map(
+          (leads || []).map((l) => [l.id, `${l.first_name} ${l.last_name}`])
+        );
+      }
+    } catch {
+      leadMap = new Map();
+    }
+
+    return tasks.map((t) => ({
+      ...t,
+      assignee_name: t.assignee?.full_name,
+      related_to_title:
+        t.related_to_type === "lead" && t.related_to_id
+          ? leadMap.get(t.related_to_id) || t.related_to_title || undefined
+          : t.related_to_title,
+    })) as Task[];
   } catch {
     return [];
   }

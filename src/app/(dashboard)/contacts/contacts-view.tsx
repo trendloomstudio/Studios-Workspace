@@ -25,7 +25,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
-export function ContactsView({ initialContacts }: { initialContacts: Contact[] }) {
+export function ContactsView({ initialContacts, baseTimezone = "UTC" }: { initialContacts: Contact[]; baseTimezone?: string }) {
   const [contacts, setContacts] = useState<Contact[]>(initialContacts);
   const [searchTerm, setSearchTerm] = useState("");
   const [showModal, setShowModal] = useState(false);
@@ -176,7 +176,7 @@ export function ContactsView({ initialContacts }: { initialContacts: Contact[] }
                     </TableCell>
                     <TableCell className="text-xs text-slate-500 whitespace-nowrap">
                       {contact.last_contacted_at
-                        ? formatDate(contact.last_contacted_at)
+                        ? formatDate(contact.last_contacted_at, baseTimezone)
                         : "Never"}
                     </TableCell>
                     <TableCell className="text-right">
