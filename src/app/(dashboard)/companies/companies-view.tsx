@@ -29,6 +29,8 @@ export function CompaniesView({ initialCompanies, baseCurrency = "USD" }: { init
   const [searchTerm, setSearchTerm] = useState("");
   const [tierFilter, setTierFilter] = useState<string>("all");
   const [showModal, setShowModal] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const [formData, setFormData] = useState({
     name: "",
@@ -49,35 +51,54 @@ export function CompaniesView({ initialCompanies, baseCurrency = "USD" }: { init
     return matchesSearch && matchesTier;
   });
 
-  const handleCreateCompany = (e: React.FormEvent) => {
+  const handleCreateCompany = async (e: React.FormEvent) => {
     e.preventDefault();
-    const newComp: Company = {
-      id: `comp-${Date.now()}`,
-      created_at: new Date().toISOString(),
-      name: formData.name,
-      domain: formData.domain || undefined,
-      industry: formData.industry,
-      size: formData.size,
-      tier: formData.tier,
-      annual_revenue: Number(formData.annual_revenue) || 0,
-      city: formData.city,
-      country: formData.country,
-      status: "active",
-      contact_count: 0,
-      deal_count: 0,
-    };
-    setCompanies([newComp, ...companies]);
-    setShowModal(false);
-    setFormData({
-      name: "",
-      domain: "",
-      industry: "",
-      size: "11-50",
-      tier: "Mid-Market",
-      annual_revenue: 0,
-      city: "",
-      country: "",
-    });
+    setSaving(true);
+    setError(null);
+    try {
+      const payload = {
+        name: formData.name.trim(),
+        domain: formData.domain?.trim() || null,
+        industry: formData.industry,
+        size: formData.size,
+        tier: formData.tier,
+        annual_revenue: Number(formData.annual_revenue) || 0,
+        city: formData.city?.trim() || null,
+        country: formData.country?.trim() || null,
+        status: "active",
+      };
+
+      const res = await fetch("/api/companies", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => null);
+        throw new Error(errJson?.error || "Failed to create company");
+      }
+
+      const resJson = await res.json();
+      const created = resJson.company as Company;
+
+      setCompanies((prev) => [created, ...prev]);
+      setShowModal(false);
+      setFormData({
+        name: "",
+        domain: "",
+        industry: "",
+        size: "11-50",
+        tier: "Mid-Market",
+        annual_revenue: 0,
+        city: "",
+        country: "",
+      });
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to create company");
+    } finally {
+      setSaving(false);
+    }
   };
 
   const getTierBadge = (tier: CompanyTier) => {
@@ -242,6 +263,11 @@ export function CompaniesView({ initialCompanies, baseCurrency = "USD" }: { init
               </button>
             </div>
             <form onSubmit={handleCreateCompany} className="p-5 sm:p-6 space-y-4">
+              {error && (
+                <div className="p-3 text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-lg">
+                  {error}
+                </div>
+              )}
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-slate-700">Company Name *</label>
                 <Input
@@ -312,10 +338,17 @@ export function CompaniesView({ initialCompanies, baseCurrency = "USD" }: { init
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
-                <Button type="button" variant="outline" onClick={() => setShowModal(false)}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setShowModal(false)}
+                  disabled={saving}
+                >
                   Cancel
                 </Button>
-                <Button type="submit">Create Account</Button>
+                <Button type="submit" disabled={saving}>
+                  {saving ? "Creating..." : "Create Account"}
+                </Button>
               </div>
             </form>
           </div>

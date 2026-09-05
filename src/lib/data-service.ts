@@ -8,11 +8,20 @@ export type { Workspace };
 
 export async function getWorkspaceIdFromClient(supabase: SupabaseClient): Promise<string | null> {
   try {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (user?.id) {
+      const { data } = await supabase
+        .from("profiles")
+        .select("workspace_id")
+        .eq("id", user.id)
+        .maybeSingle();
+      if (data?.workspace_id) return data.workspace_id;
+    }
     const { data } = await supabase
       .from("profiles")
       .select("workspace_id")
-      .maybeSingle();
-    return data?.workspace_id || null;
+      .limit(1);
+    return data?.[0]?.workspace_id || null;
   } catch {
     return null;
   }
@@ -38,9 +47,13 @@ export async function getCurrentWorkspace(): Promise<Workspace | null> {
   if (!isSupabaseConfigured()) return null;
   try {
     const supabase = await createServerClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user?.id) return null;
+
     const { data: profile } = await supabase
       .from("profiles")
       .select("workspace_id")
+      .eq("id", user.id)
       .maybeSingle();
 
     if (!profile?.workspace_id) return null;

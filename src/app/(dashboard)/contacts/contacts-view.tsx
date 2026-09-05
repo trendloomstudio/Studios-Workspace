@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Contact } from "@/types/crm";
+import { Contact, Company } from "@/types/crm";
 import { formatDate } from "@/lib/utils";
 import {
   Search,
@@ -25,10 +25,20 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
-export function ContactsView({ initialContacts, baseTimezone = "UTC" }: { initialContacts: Contact[]; baseTimezone?: string }) {
+export function ContactsView({
+  initialContacts,
+  companies = [],
+  baseTimezone = "UTC",
+}: {
+  initialContacts: Contact[];
+  companies?: Company[];
+  baseTimezone?: string;
+}) {
   const [contacts, setContacts] = useState<Contact[]>(initialContacts);
   const [searchTerm, setSearchTerm] = useState("");
   const [showModal, setShowModal] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const [formData, setFormData] = useState({
     first_name: "",
@@ -46,33 +56,51 @@ export function ContactsView({ initialContacts, baseTimezone = "UTC" }: { initia
       .includes(searchTerm.toLowerCase())
   );
 
-  const handleCreateContact = (e: React.FormEvent) => {
+  const handleCreateContact = async (e: React.FormEvent) => {
     e.preventDefault();
-    const newContact: Contact = {
-      id: `cont-${Date.now()}`,
-      created_at: new Date().toISOString(),
-      first_name: formData.first_name,
-      last_name: formData.last_name,
-      email: formData.email,
-      phone: formData.phone || undefined,
-      title: formData.title,
-      company_id: `comp-${Date.now()}`,
-      company_name: formData.company_name,
-      is_primary: formData.is_primary,
-      status: "active",
-      last_contacted_at: new Date().toISOString(),
-    };
-    setContacts([newContact, ...contacts]);
-    setShowModal(false);
-    setFormData({
-      first_name: "",
-      last_name: "",
-      email: "",
-      phone: "",
-      title: "",
-      company_name: "",
-      is_primary: false,
-    });
+    setSaving(true);
+    setError(null);
+    try {
+      const payload = {
+        first_name: formData.first_name.trim(),
+        last_name: formData.last_name.trim(),
+        email: formData.email.trim(),
+        phone: formData.phone?.trim() || null,
+        title: formData.title.trim(),
+        company_name: formData.company_name.trim(),
+        is_primary: formData.is_primary,
+      };
+
+      const res = await fetch("/api/contacts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => null);
+        throw new Error(errJson?.error || "Failed to create contact in Supabase");
+      }
+
+      const resJson = await res.json();
+      const created = resJson.contact as Contact;
+
+      setContacts((prev) => [created, ...prev]);
+      setShowModal(false);
+      setFormData({
+        first_name: "",
+        last_name: "",
+        email: "",
+        phone: "",
+        title: "",
+        company_name: "",
+        is_primary: false,
+      });
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to create contact");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -231,6 +259,11 @@ export function ContactsView({ initialContacts, baseTimezone = "UTC" }: { initia
               </button>
             </div>
             <form onSubmit={handleCreateContact} className="p-5 sm:p-6 space-y-4">
+              {error && (
+                <div className="p-3 text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-lg">
+                  {error}
+                </div>
+              )}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-slate-700">First Name *</label>
@@ -282,9 +315,16 @@ export function ContactsView({ initialContacts, baseTimezone = "UTC" }: { initia
                   <label className="text-xs font-semibold text-slate-700">Company Name *</label>
                   <Input
                     required
+                    list="companies-list"
                     value={formData.company_name}
                     onChange={(e) => setFormData({ ...formData, company_name: e.target.value })}
+                    placeholder="Type or select company..."
                   />
+                  <datalist id="companies-list">
+                    {companies.map((co) => (
+                      <option key={co.id} value={co.name} />
+                    ))}
+                  </datalist>
                 </div>
               </div>
 
@@ -301,10 +341,17 @@ export function ContactsView({ initialContacts, baseTimezone = "UTC" }: { initia
               </label>
 
               <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
-                <Button type="button" variant="outline" onClick={() => setShowModal(false)}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setShowModal(false)}
+                  disabled={saving}
+                >
                   Cancel
                 </Button>
-                <Button type="submit">Save Contact</Button>
+                <Button type="submit" disabled={saving}>
+                  {saving ? "Saving..." : "Save Contact"}
+                </Button>
               </div>
             </form>
           </div>

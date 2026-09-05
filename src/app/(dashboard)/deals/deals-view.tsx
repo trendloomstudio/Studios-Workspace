@@ -29,6 +29,8 @@ export function DealsView({ initialDeals, baseCurrency = "USD" }: { initialDeals
   const [deals, setDeals] = useState<Deal[]>(initialDeals);
   const [activeMobileStage, setActiveMobileStage] = useState<DealStage | "all">("all");
   const [showModal, setShowModal] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   // New Deal State with lazy initialization to adhere to React pure render rules
   const [formData, setFormData] = useState(() => ({
@@ -48,61 +50,94 @@ export function DealsView({ initialDeals, baseCurrency = "USD" }: { initialDeals
       "negotiation",
       "won",
     ];
+    let nextStage: DealStage | null = null;
+    let nextProb = 50;
+
     setDeals((prev) =>
       prev.map((deal) => {
         if (deal.id !== dealId) return deal;
         const currentIndex = stageOrder.indexOf(deal.stage);
         if (direction === "next" && currentIndex < stageOrder.length - 1) {
-          const nextStage = stageOrder[currentIndex + 1];
+          nextStage = stageOrder[currentIndex + 1];
+          nextProb =
+            nextStage === "won"
+              ? 100
+              : nextStage === "negotiation"
+              ? 80
+              : 50;
           return {
             ...deal,
             stage: nextStage,
-            probability:
-              nextStage === "won"
-                ? 100
-                : nextStage === "negotiation"
-                ? 80
-                : 50,
+            probability: nextProb,
           };
         }
         if (direction === "prev" && currentIndex > 0) {
-          const prevStage = stageOrder[currentIndex - 1];
+          nextStage = stageOrder[currentIndex - 1];
+          nextProb = nextStage === "discovery" ? 25 : 50;
           return {
             ...deal,
-            stage: prevStage,
-            probability: prevStage === "discovery" ? 25 : 50,
+            stage: nextStage,
+            probability: nextProb,
           };
         }
         return deal;
       })
     );
+
+    if (nextStage) {
+      fetch("/api/deals", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: dealId, stage: nextStage, probability: nextProb }),
+      }).catch(() => {});
+    }
   };
 
-  const handleCreateDeal = (e: React.FormEvent) => {
+  const handleCreateDeal = async (e: React.FormEvent) => {
     e.preventDefault();
-    const newDeal: Deal = {
-      id: `deal-${Date.now()}`,
-      created_at: new Date().toISOString(),
-      title: formData.title,
-      amount: Number(formData.amount) || 0,
-      stage: formData.stage,
-      probability: Number(formData.probability) || 20,
-      expected_close_date: formData.expected_close_date,
-      company_id: `comp-${Date.now()}`,
-      company_name: formData.company_name || "Enterprise Client",
-      contact_name: formData.contact_name || undefined,
-    };
-    setDeals([newDeal, ...deals]);
-    setShowModal(false);
-    setFormData({
-      title: "",
-      amount: 50000,
-      company_name: "",
-      contact_name: "",
-      stage: "discovery",
-      probability: 25,
-      expected_close_date: "2026-04-15",
-    });
+    setSaving(true);
+    setError(null);
+    try {
+      const payload = {
+        title: formData.title.trim(),
+        amount: Number(formData.amount) || 0,
+        company_name: formData.company_name.trim(),
+        contact_name: formData.contact_name?.trim() || null,
+        stage: formData.stage,
+        probability: Number(formData.probability) || 20,
+        expected_close_date: formData.expected_close_date,
+      };
+
+      const res = await fetch("/api/deals", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => null);
+        throw new Error(errJson?.error || "Failed to create deal");
+      }
+
+      const resJson = await res.json();
+      const created = resJson.deal as Deal;
+
+      setDeals((prev) => [created, ...prev]);
+      setShowModal(false);
+      setFormData({
+        title: "",
+        amount: 50000,
+        company_name: "",
+        contact_name: "",
+        stage: "discovery",
+        probability: 25,
+        expected_close_date: new Date(Date.now() + 30 * 86400000).toISOString().split("T")[0],
+      });
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to create deal");
+    } finally {
+      setSaving(false);
+    }
   };
 
   const totalPipeline = deals
@@ -307,6 +342,11 @@ export function DealsView({ initialDeals, baseCurrency = "USD" }: { initialDeals
               </button>
             </div>
             <form onSubmit={handleCreateDeal} className="p-5 sm:p-6 space-y-4">
+              {error && (
+                <div className="p-3 text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-lg">
+                  {error}
+                </div>
+              )}
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-slate-700">Deal Title *</label>
                 <Input
@@ -319,33 +359,32 @@ export function DealsView({ initialDeals, baseCurrency = "USD" }: { initialDeals
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
+                  <label className="text-xs font-semibold text-slate-700">Value Amount ({baseCurrency}) *</label>
+                  <Input
+                    type="number"
+                    required
+                    value={formData.amount}
+                    onChange={(e) => setFormData({ ...formData, amount: Number(e.target.value) })}
+                  />
+                </div>
+                <div className="space-y-1">
                   <label className="text-xs font-semibold text-slate-700">Company Name *</label>
                   <Input
                     required
                     value={formData.company_name}
                     onChange={(e) => setFormData({ ...formData, company_name: e.target.value })}
-                    placeholder="Acme Corp"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700">Contact Person</label>
-                  <Input
-                    value={formData.contact_name}
-                    onChange={(e) => setFormData({ ...formData, contact_name: e.target.value })}
-                    placeholder="Jane Doe"
+                    placeholder="Acme Global"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700">Deal Value ($) *</label>
+                  <label className="text-xs font-semibold text-slate-700">Contact Person</label>
                   <Input
-                    type="number"
-                    required
-                    value={formData.amount}
-                    onChange={(e) => setFormData({ ...formData, amount: Number(e.target.value) })}
-                    placeholder="75000"
+                    value={formData.contact_name}
+                    onChange={(e) => setFormData({ ...formData, contact_name: e.target.value })}
+                    placeholder="Jane Smith"
                   />
                 </div>
                 <div className="space-y-1">
@@ -362,7 +401,6 @@ export function DealsView({ initialDeals, baseCurrency = "USD" }: { initialDeals
                   </select>
                 </div>
               </div>
-
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-slate-700">Win Probability (%)</label>
@@ -386,10 +424,17 @@ export function DealsView({ initialDeals, baseCurrency = "USD" }: { initialDeals
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
-                <Button type="button" variant="outline" onClick={() => setShowModal(false)}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setShowModal(false)}
+                  disabled={saving}
+                >
                   Cancel
                 </Button>
-                <Button type="submit">Create Deal</Button>
+                <Button type="submit" disabled={saving}>
+                  {saving ? "Creating..." : "Create Deal"}
+                </Button>
               </div>
             </form>
           </div>

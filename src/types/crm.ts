@@ -91,6 +91,7 @@ export interface Deal {
   contact_id?: string;
   contact_name?: string;
   assigned_to?: string;
+  lead_id?: string;
 }
 
 export type TaskPriority = 'low' | 'medium' | 'high' | 'urgent';

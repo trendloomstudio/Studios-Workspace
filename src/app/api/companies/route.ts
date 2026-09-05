@@ -34,9 +34,25 @@ export async function POST(request: Request) {
     if (!workspaceId) {
       return NextResponse.json({ error: "Workspace not found" }, { status: 400 });
     }
+
+    const {
+      contact_count: _contact_count,
+      deal_count: _deal_count,
+      id: _id,
+      created_at: _created_at,
+      updated_at: _updated_at,
+      ...cleanFields
+    } = body;
+
     const { data, error } = await supabase
       .from("companies")
-      .insert([{ ...body, workspace_id: workspaceId }])
+      .insert([
+        {
+          ...cleanFields,
+          annual_revenue: Number(cleanFields.annual_revenue) || 0,
+          workspace_id: workspaceId,
+        },
+      ])
       .select()
       .single();
 
@@ -44,7 +60,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
 
-    return NextResponse.json({ company: data, source: "supabase" }, { status: 201 });
+    return NextResponse.json(
+      { company: { ...data, contact_count: 0, deal_count: 0 }, source: "supabase" },
+      { status: 201 }
+    );
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Internal server error";
     return NextResponse.json({ error: message }, { status: 500 });
