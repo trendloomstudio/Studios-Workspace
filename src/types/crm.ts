@@ -34,11 +34,36 @@ export interface Lead {
   owner_name?: string;
 }
 
+export type MemberRole = 'admin' | 'manager' | 'sales_rep';
+export type MemberStatus = 'active' | 'suspended' | 'inactive';
+
 export interface WorkspaceMember {
   id: string;
   full_name: string;
   email: string;
-  role?: string;
+  role?: MemberRole;
+  status?: MemberStatus;
+  avatar_url?: string;
+  created_at?: string;
+  is_owner?: boolean;
+}
+
+export type InvitationStatus = 'pending' | 'accepted' | 'revoked' | 'expired';
+
+export interface WorkspaceInvitation {
+  id: string;
+  email: string;
+  role: MemberRole;
+  status: InvitationStatus;
+  created_at: string;
+  expires_at: string;
+}
+
+export interface WorkspaceCapacity {
+  active_seats: number;
+  pending_invites: number;
+  max_seats: number;
+  available_seats: number;
 }
 
 export type CompanyTier = 'Enterprise' | 'Mid-Market' | 'SMB' | 'Startup';

@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { TeamMembersManager } from "@/components/settings/team-members-manager";
 import {
   COUNTRIES,
   CURRENCIES,
@@ -208,34 +209,8 @@ export function SettingsView() {
         </CardContent>
       </Card>
 
-      {/* Team Members */}
-      <Card className="shadow-2xs border border-slate-200">
-        <CardHeader className="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div>
-            <CardTitle className="text-sm font-semibold">Team Members</CardTitle>
-            <CardDescription className="text-xs">Active organization seats and access permissions</CardDescription>
-          </div>
-          <Button size="sm" variant="outline" className="text-xs self-start sm:self-auto h-8">
-            Invite Colleague
-          </Button>
-        </CardHeader>
-        <CardContent className="p-4 sm:p-5 space-y-2.5">
-          <div className="flex items-center justify-between p-3 rounded-lg border border-slate-200/70 hover:bg-slate-50 transition">
-            <div className="flex items-center gap-3">
-              <div className="h-8 w-8 rounded-full bg-slate-900 text-white font-semibold text-xs flex items-center justify-center shrink-0">
-                TL
-              </div>
-              <div>
-                <p className="text-xs font-semibold text-slate-900">Workspace Owner</p>
-                <p className="text-[11px] text-slate-500">Authenticated Member</p>
-              </div>
-            </div>
-            <Badge variant="secondary" className="text-[10px]">
-              Admin
-            </Badge>
-          </div>
-        </CardContent>
-      </Card>
+      {/* Team Members & Seats Manager */}
+      <TeamMembersManager />
     </div>
   );
 }

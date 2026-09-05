@@ -217,16 +217,25 @@ export async function getWorkspaceMembers(): Promise<WorkspaceMember[]> {
     const supabase = await createServerClient();
     const workspaceId = await getWorkspaceIdFromClient(supabase);
     if (!workspaceId) return [];
-    const { data, error } = await supabase
-      .from("profiles")
-      .select("id, full_name, email, role")
-      .eq("workspace_id", workspaceId)
-      .order("full_name", { ascending: true });
 
-    if (error || !data) {
+    const [{ data: ws }, { data: profiles, error }] = await Promise.all([
+      supabase.from("workspaces").select("owner_id").eq("id", workspaceId).maybeSingle(),
+      supabase
+        .from("profiles")
+        .select("id, full_name, email, role, status, avatar_url, created_at")
+        .eq("workspace_id", workspaceId)
+        .order("full_name", { ascending: true }),
+    ]);
+
+    if (error || !profiles) {
       return [];
     }
-    return data as WorkspaceMember[];
+
+    const ownerId = ws?.owner_id;
+    return profiles.map(p => ({
+      ...p,
+      is_owner: p.id === ownerId,
+    })) as WorkspaceMember[];
   } catch {
     return [];
   }
